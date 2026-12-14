@@ -1,5 +1,4 @@
-# hon
-#EXP1
+EXP1  COLLECT CLEAN TRANSFORM HEALTHCARE DATA 
 
 dataset link: https://www.kaggle.com/uciml/breast-cancer-wisconsin-data
 
@@ -98,7 +97,7 @@ print(cm)
 _____________________________________________________________________________________________________________________________________________________________
 
 
-#EXP2
+EXP2  AI for medical diagnosis based on MRI data.
 
 !git clone https://github.com/hardik0/AI-for-Medicine-Specialization
 %cd AI-for-Medicine-Specialization/AI-for-Medical-Diagnosis/
@@ -213,7 +212,7 @@ interactive(plot_image, seg_class=select_class, layer=select_layer)
 _______________________________________________________________________________________________________________________________________________________________________
 
 
-#EXP3
+EXP3 LUNG XRAY PNEUMONIA 
 
 ! pip install -q kaggle
 from google.colab import files
@@ -478,7 +477,7 @@ plt.show()
 
 ___________________________________________________________________________________________________________________________________________________________
 
-#EXP4
+EXP4 HEART ATTACK RISK
 
 import pandas as pd
 import numpy as np
@@ -667,11 +666,94 @@ print(svm_acc_score*100,"%")
 model_acc= pd.DataFrame({'Model' : ['Logistic Regression','Decision Tree','Random Forest','K Nearest Neighbor','SVM'],'Accuracy' : [lr_acc_score*100,tree_acc_score*100,rf_acc_score*100,knn_acc_score*100,svm_acc_score*100]})
 model_acc = model_acc.sort_values(by=['Accuracy'],ascending=False)
 model_acc
+_____________________________________________________________________________________________________________________________________________________________
+
+EXP5 EXTRACT MEDICAL INFO FROM CLICNICAL TEXT
+
+1ST CHECK PYTHON VERSION
+!python --version
+IF Python 3.12 THEN RUN CODE 
+IF 3.13 THEN GO TO ANACONDA PROMPT IN PC
+TYPE:
+python -m ipykernel install --user --name scispacy_env --display-name "Python 3.12 (scispacy_env)"
+
+AND IN JUYPTER CHANGE KERNEL TO scispacy_env and restart kernel
+IF STILL NOT THEN LAUNCH JUYPTER FROM ANACONDA NAVIGATOR
+
+
+
+!pip install -U scispacy==0.6.2
+
+# Install the matching models directly from the official scispaCy release URLs to ensure integrity
+!pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_sm-0.5.4.tar.gz
+!pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_md-0.5.4.tar.gz
+!pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_ner_bc5cdr_md-0.5.4.tar.gz
+
+pip install render
+
+import scispacy
+import spacy
+#Core models
+import en_core_sci_sm
+import en_core_sci_md
+#NER specific models
+import en_ner_bc5cdr_md # extracting disease and drugs
+#Tools for extracting & displaying data
+from spacy import displacy
+import pandas as pd
+
+mtsample_df=pd.read_csv('mtsamples.csv')
+mtsample_df.head()
+
+# Pick specific transcription to use (row 3, column "transcription") and test the scispacy NER model
+text = mtsample_df.loc[10, "transcription"]
+
+nlp_sm = spacy.load("en_core_sci_sm")
+doc = nlp_sm(text)
+#Display resulting
+#entity extraction
+displacy_image = displacy.render(doc, jupyter=True,style='ent')
+
+nlp_md = en_core_sci_md.load()
+doc = nlp_md(text)
+#Display resulting entity extraction
+displacy_image = displacy.render(doc, jupyter=True,style='ent')
+
+nlp_bcc = en_ner_bc5cdr_md.load()
+doc = nlp_bcc(text)
+#Display resulting entity extraction
+displacy_image = displacy.render(doc, jupyter=True,style='ent')
+
+doc = nlp_bcc(text)
+print(doc.ents)
+print("TEXT", "START", "END", "ENTITY TYPE")
+for ent in doc.ents:
+    print(ent.text, ent.start_char, ent.end_char, ent.label_)
+
+mtsample_df.dropna(subset=['transcription'], inplace=True)
+mtsample_df_subset = mtsample_df.sample(n=100, replace=False, random_state=42)   #replacebool, default False :disallow sampling of the same row more than once.
+mtsample_df_subset.info()
+mtsample_df_subset.head()
+
+from spacy.matcher import Matcher
+pattern = [{'ENT_TYPE':'CHEMICAL'}, {'LIKE_NUM': True}, {'IS_ASCII': True}]
+matcher = Matcher(nlp_bcc.vocab)
+matcher.add("DRUG_DOSE", [pattern])
+
+for transcription in mtsample_df_subset['transcription']:
+    doc = nlp_bcc(transcription)
+    matches = matcher(doc)
+    for match_id, start, end in matches:
+        string_id = nlp_bcc.vocab.strings[match_id]  # get string representation
+        span = doc[start:end]  # the matched span adding drugs doses
+        print(span.text, start, end, string_id,)
+
+
 
 
 _______________________________________________________________________________________________________________________________________________________________
 
-#EXP6
+EXP6 PARKINSON
 
 import pandas as pd
 import numpy as np
@@ -851,7 +933,7 @@ print("Kappa Score:", cohen_kappa_score(Y_test, test_preds6))
 
 __________________________________________________________________________________________________________________________________________________________________
 
-#EXP7
+EXP7 SENTIMENT ANALYSIS AMAZON REVIEWS
 
 import pandas as pd
 import seaborn as sns
@@ -1027,14 +1109,249 @@ sample_reviews = [
     "Definitely worth it if you can sell one of your kidney to afford it."
 ]
 predict_reviews(sample_reviews)
+_____________________________________________________________________________________________________________________________________________________________________
+
+EXP8 DIABETES
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from matplotlib import pyplot as plt
+%matplotlib inline
+df = pd.read_csv("diabetes.csv")
+
+df.head()
+
+df.info()
+
+df.isnull().sum()
+
+df.describe()
+
+# CHecking 0 value rows in specific columns
+
+x = df[["Glucose","BloodPressure","SkinThickness","Insulin","BMI"]] == 0
+x = x.sum()
+print(x)
+
+# change 0 values to NAN for fewer missing rows
+# Mark as Nan
+df[["BloodPressure","Glucose","BMI"]] = df[["BloodPressure","Glucose","BMI"]].replace(0, np.nan)
+# fill missing values with mean column values
+df.fillna(df.mean(), inplace=True)
+
+df.describe()
+
+# Mark as Nan
+df[["SkinThickness","Insulin"]] = df[["SkinThickness","Insulin"]].replace(0, np.nan)
+fig = df.hist(figsize = (20,15))
+
+# Creating a dataframe df1 with Median values of Skin thickness and median values of Insulin
+df1 = df.copy()
+df1['SkinThickness'].fillna(df1['SkinThickness'].median(), inplace=True)
+df1['Insulin'].fillna(df1['Insulin'].median(), inplace=True)
+
+# Creating a dataframe df2 with Median values for Skin Thickness but removing the missing data for Insulin
+df2 = df.copy()
+df2['SkinThickness'].fillna(df2['SkinThickness'].median(), inplace=True)
+df2.dropna(inplace=True)
+
+# Checking for Null Values in df1
+df1.info()
+
+# Checking for Null Values in df2
+df2.info()
+
+fig = df1.hist(figsize = (20,15))
+
+# Data Ranges
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+plt.figure()
+df1.plot(kind='box', subplots=True, layout=(3,3), sharex=False, sharey=False, figsize=(15,15))
+plt.show()
+
+# Age Analysis
+fig = sns.FacetGrid(df1, hue="Outcome", aspect =5)
+fig.map(sns.kdeplot, 'Age', shade=True)
+oldest = df1['Age'].max()
+fig.set(xlim=(0, oldest))
+fig.add_legend()
+
+# Inslin
+
+fig = sns.FacetGrid(df2, hue="Outcome", aspect=4)
+fig.map(sns.kdeplot, 'Insulin', shade=True)
+oldest = df2['Insulin'].max()
+fig.set(xlim=(0, oldest))
+fig.add_legend()
+
+# BMI
+
+fig = sns.FacetGrid(df1, hue="Outcome", aspect=4)
+fig.map(sns.kdeplot, 'BMI', shade=True)
+oldest = df1['BMI'].max()
+fig.set(xlim=(0, oldest))
+fig.add_legend()
+
+# Blood Pressure
+
+fig = sns.FacetGrid(df1, hue="Outcome", aspect=4)
+fig.map(sns.kdeplot, 'BloodPressure', shade=True)
+oldest = df1['BloodPressure'].max()
+fig.set(xlim=(0, oldest))
+fig.add_legend()
+
+# Glucose
+
+fig = sns.FacetGrid(df1, hue="Outcome", aspect=4)
+fig.map(sns.kdeplot, 'Glucose', shade=True)
+oldest = df1['Glucose'].max()
+fig.set(xlim=(0, oldest))
+fig.add_legend()
+
+# Diabetes Pedigree Function
+
+fig = sns.FacetGrid(df1, hue="Outcome", aspect=4)
+fig.map(sns.kdeplot, 'DiabetesPedigreeFunction', shade=True)
+oldest = df1['DiabetesPedigreeFunction'].max()
+fig.set(xlim=(0, oldest))
+fig.add_legend()
+
+# Pregnancies
+
+fig = sns.FacetGrid(df1, hue="Outcome", aspect=4)
+fig.map(sns.kdeplot, 'Pregnancies', shade=True)
+oldest = df1['Pregnancies'].max()
+fig.set(xlim=(0, oldest))
+fig.add_legend()
+
+# SkinThickness
+
+fig = sns.FacetGrid(df2, hue="Outcome", aspect=4)
+fig.map(sns.kdeplot, 'SkinThickness', shade=True)
+oldest = df2['SkinThickness'].max()
+fig.set(xlim=(0, oldest))
+fig.add_legend()
+
+# For dataframe 1 with assumed missing values:
+
+plt.figure(figsize=(16, 16))
+sns.heatmap(df1.corr(), annot=True, cmap="RdYlGn", annot_kws={"size":15})
+
+# For dataframe 2 without Insulin missing values:
+
+plt.figure(figsize=(16, 16))
+sns.heatmap(df2.corr(), annot=True, cmap="RdYlGn", annot_kws={"size":15})
+
+from sklearn.model_selection import train_test_split
+train,test= train_test_split(df1,test_size=0.25,random_state=0,stratify=df1['Outcome'])# stratify the outcome
+train_X=train[train.columns[:8]]
+test_X=test[test.columns[:8]]
+train_Y=train['Outcome']
+test_Y=test['Outcome']
+
+#logistic regression
+from sklearn.linear_model import LogisticRegression
+from sklearn import metrics
+import warnings
+warnings.filterwarnings('ignore')
+m = LogisticRegression()
+m.fit(train_X,train_Y)
+p = m.predict(test_X)
+
+# Results
+print('The accuracy Score is:\n',metrics.accuracy_score(p,test_Y))
+
+# Original data split
+from sklearn.model_selection import train_test_split
+train,test= train_test_split(df1,test_size=0.25,random_state=0,stratify=df1['Outcome'])# stratify the outcome
+train_X=train[train.columns[:8]]
+test_X=test[test.columns[:8]]
+train_Y=train['Outcome']
+test_Y=test['Outcome']
 
 
 
-_______________________________________________________________________________________________________________________________________________________________
+# Random Forest Model
+from sklearn.ensemble import RandomForestClassifier
+model= RandomForestClassifier(n_estimators=100,random_state=0)
+model.fit(train_X,train_Y)
+p = model.predict(test_X)
+# Results
+print('The accuracy Score is:\n',metrics.accuracy_score(p,test_Y))
 
-#EXP8
+
+The accuracy for both Logistic regression and Random Forest have been the same as 77%. We will try to imporve the model using a feature selection technique.
+
+Backward Selection Technique
+Step 1:
+We will evaluate the Important features and remove the one with least importance and check our accuracy changes.
+pd.Series(model.feature_importances_,index= train_X.columns).sort_values(ascending=False)
 
 
+# RF on df1 without "SkinThickness"
+
+# Train Test Split
+train,test= train_test_split(df1[['Glucose','BMI','Age', 'DiabetesPedigreeFunction', 'Insulin', 'BloodPressure','Pregnancies','Outcome']],test_size=0.25,random_state=0,stratify=df1['Outcome'])# stratify the outcome
+train_X=train[train.columns[:7]]
+test_X=test[test.columns[:7]]
+train_Y=train['Outcome']
+test_Y=test['Outcome']
+# Random Forest Model
+model1= RandomForestClassifier(n_estimators=100,random_state=0)
+model1.fit(train_X,train_Y)
+p1 = model1.predict(test_X)
+# Accuracy Results
+print('The accuracy Score is:\n',metrics.accuracy_score(p1,test_Y))
 
 
+Step 2:
+We can see that the model accuracy has improved when we remove "Skin Thickness" parameter. 
+Now, we would remove the next least important parameter and check the model accuracy
 
+# RF on df1 without "SkinThickness" and "Pregnancies"
+# Train Test Split
+train,test= train_test_split(df1[['Glucose','BMI','Age', 'DiabetesPedigreeFunction', 'Insulin', 'BloodPressure','Outcome']],test_size=0.25,random_state=0,stratify=df1['Outcome'])# stratify the outcome
+train_X=train[train.columns[:6]]
+test_X=test[test.columns[:6]]
+train_Y=train['Outcome']
+test_Y=test['Outcome']
+# Random Forest Model
+model2= RandomForestClassifier(n_estimators=100,random_state=0)
+model2.fit(train_X,train_Y)
+p2 = model2.predict(test_X)
+# Accuracy Results
+print('The accuracy Score is:\n',metrics.accuracy_score(p2,test_Y))
+
+
+Step 3: Stop
+Since we realise that after removing pregnanices as a parameter, our model accuracy drops back to 77%. That means the parameter is still important for an accuracy measurement. If we are interested in a less complex model we could chose to remove this parameter but for now, we will use the model without "SkinThickness" which gives us the highest accuracy.
+
+# Accuracy Results
+print('The accuracy Score is:\n',metrics.accuracy_score(p1,test_Y))
+print('\n \n The confusion matrix: \n', metrics.confusion_matrix(p1, test_Y))
+print('\n\n The metrics classification report:\n ', metrics.classification_report(p1, test_Y))
+
+# Calculating AUC
+# Using possitive porbability for AUC
+prob=p1
+#AUC
+auc = metrics.roc_auc_score(test_Y, prob)
+print('AUC: %.2f' % auc)
+
+
+# Define ROC Curve
+def plot_roc_curve(fpr, tpr):
+    plt.plot(fpr, tpr, color='yellow', label='ROC')
+    plt.plot([0, 1], [0, 1], color='darkblue', linestyle='--')
+    plt.xlabel('False Positive Rate')
+    plt.ylabel('True Positive Rate')
+    plt.title('Receiver Operating Characteristic (ROC) Curve')
+    plt.legend()
+    plt.show()
+fpr, tpr, thresholds = metrics.roc_curve(test_Y, prob)
+plot_roc_curve(fpr, tpr)
