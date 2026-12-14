@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
-dataset = pd.read_csv(r'/content/data.csv')
+dataset = pd.read_csv('data.csv')
 dataset.head()
 
 #Data exploration
@@ -315,11 +315,8 @@ plt.figure(figsize=(20, 12))
 
 for i in range(10):
     X_batch, Y_batch = next(train)
-
     plt.subplot(2, 5, i + 1)
-
     dic = {0: 'NORMAL', 1: 'PNEUMONIA'}
-
     plt.title(dic[int(Y_batch[0])])
     plt.axis('off')
     plt.imshow(np.squeeze(X_batch[0]), cmap='gray')
@@ -514,14 +511,11 @@ end = min(start + 9, len(x))
 plt.figure(figsize=(20, 20))
 
 for i in range(start, end):
-
     plt.subplot(3, 3, i - start + 1)
-
     if preds[i, 0] >= 0.5:
         out = '{:.2%} probability of Pneumonia'.format(preds[i, 0])
     else:
         out = '{:.2%} probability of Normal'.format(1 - preds[i, 0])
-
     plt.title(out + "\nActual case: " + dic[int(y[i])])
     plt.imshow(np.squeeze(x[i]), cmap='gray')
     plt.axis('off')
