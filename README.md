@@ -102,7 +102,7 @@ EXP2  AI for medical diagnosis based on MRI data.
 !git clone https://github.com/hardik0/AI-for-Medicine-Specialization
 %cd AI-for-Medicine-Specialization/AI-for-Medical-Diagnosis/
 
-!pip install itk itkwidgets ipywidgets
+!pip install itk itkwidgets ipywidgets nibabel
 # Import all the necessary packages
 import numpy as np
 import nibabel as nib
@@ -214,45 +214,68 @@ ________________________________________________________________________________
 
 EXP3 LUNG XRAY PNEUMONIA 
 
-! pip install -q kaggle
-from google.colab import files
-files.upload()
-! mkdir ~/.kaggle
-! cp kaggle.json ~/.kaggle/
-! chmod 600 ~/.kaggle/kaggle.json
 
-! kaggle datasets download -d pcbreviglieri/pneumonia-xray-images
+# ==========================================
+# 1. DOWNLOAD DATASET FROM KAGGLE
+# ==========================================
+
+%pip install -q kagglehub
+
+import kagglehub
+import os
+
+path = kagglehub.dataset_download("pcbreviglieri/pneumonia-xray-images")
+print("Dataset downloaded to:", path)
 
 
-import zipfile
-zf = "/content/pneumonia-xray-images.zip"
-target_dir = "/content/dataset/cnn/pneumonia_revamped"
-zfile = zipfile.ZipFile(zf)
-zfile.extractall(target_dir)
+# Locate dataset folders
+def find_folder(folder_name):
+    for root, dirs, files in os.walk(path):
+        if os.path.basename(root).lower() == folder_name.lower():
+            return root
+    raise FileNotFoundError(f"{folder_name} folder not found!")
+
+train_path = find_folder("train")
+test_path = find_folder("test")
+valid_path = find_folder("val")
+
+print("Train:", train_path)
+print("Test:", test_path)
+print("Validation:", valid_path)
+
+
+# ==========================================
+# 2. IMPORT LIBRARIES AND PARAMETERS
+# ==========================================
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-train_path = '/content/dataset/cnn/pneumonia_revamped/train'
-test_path = '/content/dataset/cnn/pneumonia_revamped/test'
-valid_path = '/content/dataset/cnn/pneumonia_revamped/val'
-#Define standard parameter values
+import seaborn as sns
+
 batch_size = 16
 img_height = 500
 img_width = 500
 
-from tensorflow.keras.preprocessing.image import ImageDataGenerator, array_to_img
+
+# ==========================================
+# 3. IMAGE PREPROCESSING
+# ==========================================
+
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
 
 image_gen = ImageDataGenerator(
-                                   rescale = 1./255,
-                                   shear_range = 0.2,
-                                   zoom_range = 0.2,
-                                   horizontal_flip = True,
+    rescale=1./255,
+    shear_range=0.2,
+    zoom_range=0.2,
+    horizontal_flip=True,
+    rotation_range=15,
+    width_shift_range=0.1,
+    height_shift_range=0.1,
+    brightness_range=(1.2, 1.5)
+)
 
-                               )
-
-test_data_gen = ImageDataGenerator(rescale = 1./255)
-
+test_data_gen = ImageDataGenerator(rescale=1./255)
 
 
 train = image_gen.flow_from_directory(
@@ -261,219 +284,303 @@ train = image_gen.flow_from_directory(
     color_mode='grayscale',
     class_mode='binary',
     batch_size=batch_size
-                                      )
+)
 
 test = test_data_gen.flow_from_directory(
-      test_path,
-      target_size=(img_height, img_width),
-      color_mode='grayscale',shuffle=False,
-      class_mode='binary',
-      batch_size=batch_size
-      )
+    test_path,
+    target_size=(img_height, img_width),
+    color_mode='grayscale',
+    shuffle=False,
+    class_mode='binary',
+    batch_size=batch_size
+)
+
 valid = test_data_gen.flow_from_directory(
-      valid_path,
-      target_size=(img_height, img_width),
-      color_mode='grayscale',
-      class_mode='binary',
-      batch_size=batch_size
-      )
+    valid_path,
+    target_size=(img_height, img_width),
+    color_mode='grayscale',
+    class_mode='binary',
+    batch_size=batch_size,
+    shuffle=False
+)
+
+print("Class indices:", train.class_indices)
 
 
-
-type(train)
-
-
+# ==========================================
+# 4. DISPLAY SAMPLE TRAINING IMAGES
+# ==========================================
 
 plt.figure(figsize=(20, 12))
-for i in range(0, 10):
-    plt.subplot(2, 5, i+1)
-    for X_batch, Y_batch in train:
-        image = X_batch[0]
-        dic = {0:'NORMAL', 1:'PNEUMONIA'}
-        plt.title(dic.get(Y_batch[0]))
-        plt.axis('off')
-        plt.imshow(np.squeeze(image),cmap='gray',interpolation='nearest')
-        break
+
+for i in range(10):
+    X_batch, Y_batch = next(train)
+
+    plt.subplot(2, 5, i + 1)
+
+    dic = {0: 'NORMAL', 1: 'PNEUMONIA'}
+
+    plt.title(dic[int(Y_batch[0])])
+    plt.axis('off')
+    plt.imshow(np.squeeze(X_batch[0]), cmap='gray')
+
 plt.tight_layout()
 plt.show()
 
 
+# ==========================================
+# 5. BUILD CNN MODEL
+# ==========================================
 
-featurewise_center=False,  # set input mean to 0 over the dataset
-samplewise_center=False,  # set each sample mean to 0
-featurewise_std_normalization=False,  # divide inputs by std of the dataset
-samplewise_std_normalization=False,  # divide each input by its std
-zca_whitening=False,  # apply ZCA whitening
-
-rotation_range = 15,  # randomly rotate images in the range (degrees, 0 to 180)
-zoom_range = 0.2, # Randomly zoom image
-width_shift_range=0.1,  # randomly shift images horizontally (fraction of total width)
-height_shift_range=0.1,  # randomly shift images vertically (fraction of total height)
-horizontal_flip = True,  # randomly flip images
-vertical_flip=False,# randomly flip images
-shear_range=0.2,
-brightness_range=(1.2, 1.5)
-
-
-from tensorflow.keras.models import Sequential,load_model,save_model
-from tensorflow.keras.layers import Dense,Conv2D,Flatten,MaxPooling2D
-from tensorflow.keras.callbacks import EarlyStopping,ReduceLROnPlateau
-
-
-# let's build the CNN model
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Dense, Conv2D, Flatten, MaxPooling2D
 
 cnn = Sequential()
 
-cnn.add(Conv2D(32, (3, 3), activation="relu", input_shape=(img_width, img_height, 1)))
-cnn.add(MaxPooling2D(pool_size = (2, 2)))
+cnn.add(Conv2D(32, (3, 3), activation="relu",
+               input_shape=(img_height, img_width, 1)))
+cnn.add(MaxPooling2D(pool_size=(2, 2)))
 
-cnn.add(Conv2D(32, (3, 3), activation="relu", input_shape=(img_width, img_height, 1)))
-cnn.add(MaxPooling2D(pool_size = (2, 2)))
+cnn.add(Conv2D(32, (3, 3), activation="relu"))
+cnn.add(MaxPooling2D(pool_size=(2, 2)))
 
-cnn.add(Conv2D(32, (3, 3), activation="relu", input_shape=(img_width, img_height, 1)))
-cnn.add(MaxPooling2D(pool_size = (2, 2)))
+cnn.add(Conv2D(32, (3, 3), activation="relu"))
+cnn.add(MaxPooling2D(pool_size=(2, 2)))
 
-cnn.add(Conv2D(64, (3, 3), activation="relu", input_shape=(img_width, img_height, 1)))
-cnn.add(MaxPooling2D(pool_size = (2, 2)))
+cnn.add(Conv2D(64, (3, 3), activation="relu"))
+cnn.add(MaxPooling2D(pool_size=(2, 2)))
 
-cnn.add(Conv2D(64, (3, 3), activation="relu", input_shape=(img_width, img_height, 1)))
-cnn.add(MaxPooling2D(pool_size = (2, 2)))
+cnn.add(Conv2D(64, (3, 3), activation="relu"))
+cnn.add(MaxPooling2D(pool_size=(2, 2)))
 
 cnn.add(Flatten())
 
-cnn.add(Dense(activation = 'relu', units = 128))
-cnn.add(Dense(activation = 'relu', units = 64))
-cnn.add(Dense(activation = 'sigmoid', units = 1))
+cnn.add(Dense(128, activation="relu"))
+cnn.add(Dense(64, activation="relu"))
+cnn.add(Dense(1, activation="sigmoid"))
 
-
-cnn.compile(optimizer = 'adam', loss = 'binary_crossentropy', metrics = ['accuracy'])
-
+cnn.compile(
+    optimizer='adam',
+    loss='binary_crossentropy',
+    metrics=['accuracy']
+)
 
 cnn.summary()
 
 
+# ==========================================
+# 6. MODEL ARCHITECTURE VISUALIZATION
+# ==========================================
 
-
-!pip install pydot
 from tensorflow.keras.utils import plot_model
-plot_model(cnn,show_shapes=True, show_layer_names=True, rankdir='TB', expand_nested=True)
+
+try:
+    plot_model(
+        cnn,
+        show_shapes=True,
+        show_layer_names=True,
+        rankdir='TB',
+        expand_nested=True
+    )
+except Exception as e:
+    print("Model visualization skipped:", e)
 
 
-!pip install graphviz
-from tensorflow.keras.utils import plot_model
-plot_model(cnn,show_shapes=True, show_layer_names=True, rankdir='TB', expand_nested=True)
+# ==========================================
+# 7. CALLBACKS
+# ==========================================
+
+from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
+
+early = EarlyStopping(
+    monitor="val_loss",
+    mode="min",
+    patience=3
+)
+
+learning_rate_reduction = ReduceLROnPlateau(
+    monitor='val_loss',
+    patience=2,
+    verbose=1,
+    factor=0.3,
+    min_lr=0.000001
+)
+
+callbacks_list = [early, learning_rate_reduction]
 
 
-early = EarlyStopping(monitor="val_loss",
-                      mode="min",
-                      patience=3)
-
-learning_rate_reduction = ReduceLROnPlateau(monitor='val_loss', patience = 2, verbose=1,factor=0.3, min_lr=0.000001)
-
-callbacks_list = [ early, learning_rate_reduction]
-
+# ==========================================
+# 8. CLASS WEIGHTS
+# ==========================================
 
 from sklearn.utils.class_weight import compute_class_weight
+
 weights = compute_class_weight(
-                                        class_weight = "balanced",
-                                        classes = np.unique(train.classes),
-                                        y = train.classes
-                                    )
-cw = dict(zip( np.unique(train.classes), weights))
+    class_weight="balanced",
+    classes=np.unique(train.classes),
+    y=train.classes
+)
+
+cw = dict(zip(np.unique(train.classes), weights))
+
 print(cw)
 
 
-cnn.fit(train,epochs=1, validation_data=valid, class_weight=cw, callbacks=callbacks_list)
+# ==========================================
+# 9. TRAIN CNN MODEL
+# ==========================================
 
-fp = "/content/cnn_pneu_vamp_model.h5"
-cnn.save(fp)
+train.reset()
 
-#cnn.predict_segmentation()
-preds=cnn.predict
-pred=np.argmax(preds)
-print(preds)
-print(pred)
-
-
-pd.DataFrame(cnn.history.history).plot()
+history = cnn.fit(
+    train,
+    epochs=1,
+    validation_data=valid,
+    class_weight=cw,
+    callbacks=callbacks_list
+)
 
 
-test_accu = cnn.evaluate(test)
-print('The testing accuracy is :',test_accu[1]*100, '%')
+# Save model
+cnn.save("cnn_pneu_vamp_model.keras")
 
-preds = cnn.predict(test,verbose=1)
 
-predictions = preds.copy()
-predictions[predictions <= 0.5] = 0
-predictions[predictions > 0.5] = 1
+# ==========================================
+# 10. PLOT TRAINING HISTORY
+# ==========================================
 
-from sklearn.metrics import classification_report,confusion_matrix
-cm = pd.DataFrame(data=confusion_matrix(test.classes, predictions, labels=[0, 1]),
-                  index=["Actual Normal", "Actual Pneumonia"],
-                  columns=["Predicted Normal", "Predicted Pneumonia"])
-import seaborn as sns
-sns.heatmap(cm,annot=True,fmt="d")
+pd.DataFrame(history.history).plot(figsize=(10, 6))
+plt.show()
 
- print(classification_report(y_true=test.classes, y_pred=predictions,
-                            target_names =['NORMAL','PNEUMONIA']
- ))
 
+# ==========================================
+# 11. MODEL EVALUATION
+# ==========================================
 
 test.reset()
-x=np.concatenate([test.next()[0] for i in range(test.__len__())])
-y=np.concatenate([test.next()[1] for i in range(test.__len__())])
+
+test_accu = cnn.evaluate(test)
+
+print('The testing accuracy is:', test_accu[1] * 100, '%')
+
+
+# ==========================================
+# 12. PREDICTIONS AND CONFUSION MATRIX
+# ==========================================
+
+test.reset()
+
+preds = cnn.predict(test, verbose=1)
+
+predictions = (preds > 0.5).astype(int).ravel()
+
+from sklearn.metrics import classification_report, confusion_matrix
+
+cm = pd.DataFrame(
+    confusion_matrix(test.classes, predictions, labels=[0, 1]),
+    index=["Actual Normal", "Actual Pneumonia"],
+    columns=["Predicted Normal", "Predicted Pneumonia"]
+)
+
+sns.heatmap(cm, annot=True, fmt="d")
+plt.show()
+
+print(classification_report(
+    test.classes,
+    predictions,
+    target_names=['NORMAL', 'PNEUMONIA']
+))
+
+
+# ==========================================
+# 13. DISPLAY TEST IMAGES WITH PREDICTIONS
+# ==========================================
+
+test.reset()
+
+batches = [test[i] for i in range(len(test))]
+
+x = np.concatenate([batch[0] for batch in batches])
+y = np.concatenate([batch[1] for batch in batches])
+
 print(x.shape)
 print(y.shape)
 
-dic = {0:'NORMAL', 1:'PNEUMONIA'}
-plt.figure(figsize=(20,20))
-for i in range(0+228, 9+228):
-  plt.subplot(3, 3, (i-228)+1)
-  if preds[i, 0] >= 0.5:
-      out = ('{:.2%} probability of being Pneumonia case'.format(preds[i][0]))
-  else:
-      out = ('{:.2%} probability of being Normal case'.format(1-preds[i][0]))
-  plt.title(out+"\n Actual case : "+ dic.get(y[i]))
-  plt.imshow(np.squeeze(x[i]))
-  plt.axis('off')
+dic = {0: 'NORMAL', 1: 'PNEUMONIA'}
+
+start = 228 if len(x) >= 237 else 0
+end = min(start + 9, len(x))
+
+plt.figure(figsize=(20, 20))
+
+for i in range(start, end):
+
+    plt.subplot(3, 3, i - start + 1)
+
+    if preds[i, 0] >= 0.5:
+        out = '{:.2%} probability of Pneumonia'.format(preds[i, 0])
+    else:
+        out = '{:.2%} probability of Normal'.format(1 - preds[i, 0])
+
+    plt.title(out + "\nActual case: " + dic[int(y[i])])
+    plt.imshow(np.squeeze(x[i]), cmap='gray')
+    plt.axis('off')
+
+plt.tight_layout()
 plt.show()
 
-import plotly.graph_objects as go
-fig = go.Figure( go.Scatter(y=y ) )
-fig.show()
+
+# ==========================================
+# 14. PLOT ACTUAL AND PREDICTED VALUES
+# ==========================================
 
 import plotly.graph_objects as go
-fig = go.Figure( go.Scatter(y=predictions[:,0] ) )
+
+fig = go.Figure(go.Scatter(y=y))
 fig.show()
 
-# Testing with my own Chest X-Ray
-hardik_path = '/content/IM-0001-0001.jpeg'
+fig = go.Figure(go.Scatter(y=predictions))
+fig.show()
+
+
+# ==========================================
+# 15. PREDICTION ON YOUR OWN X-RAY IMAGE
+# ==========================================
 
 from tensorflow.keras.preprocessing import image
 
-hardik_img = image.load_img(hardik_path, target_size=(500, 500),color_mode='grayscale')
+# Change this to your actual image location
+hardik_path = r'C:\Users\Acer\Downloads\IM-0001-0001.jpeg'
 
-# Preprocessing the image
+hardik_img = image.load_img(
+    hardik_path,
+    target_size=(img_height, img_width),
+    color_mode='grayscale'
+)
+
+# Preprocess image
 pp_hardik_img = image.img_to_array(hardik_img)
-pp_hardik_img = pp_hardik_img/255
+pp_hardik_img = pp_hardik_img / 255.0
 pp_hardik_img = np.expand_dims(pp_hardik_img, axis=0)
 
-#predict
-hardik_preds= cnn.predict(pp_hardik_img)
+# Predict
+hardik_preds = cnn.predict(pp_hardik_img)
 
-#print
-plt.figure(figsize=(6,6))
+probability = float(hardik_preds[0][0])
+
+# Display result
+plt.figure(figsize=(6, 6))
 plt.axis('off')
-if hardik_preds>= 0.5:
-    out = ('I am {:.2%} percent confirmed that this is a Pneumonia case'.format(hardik_preds[0][0]))
 
+if probability >= 0.5:
+    out = '{:.2%} probability of Pneumonia'.format(probability)
 else:
-    out = ('I am {:.2%} percent confirmed that this is a Normal case'.format(1-hardik_preds[0][0]))
+    out = '{:.2%} probability of Normal'.format(1 - probability)
 
-
-plt.title("Hardik's Chest X-Ray\n"+out)
-plt.imshow(np.squeeze(pp_hardik_img))
+plt.title("Chest X-Ray\n" + out)
+plt.imshow(np.squeeze(pp_hardik_img), cmap='gray')
 plt.show()
+
 
 ___________________________________________________________________________________________________________________________________________________________
 
@@ -487,7 +594,7 @@ import matplotlib.pyplot as plt
 
 
 #from google.colab import drive
-drive.mount('/content/drive/')
+#drive.mount('/content/drive/')
 
 #from path
 df=pd.read_csv("heart.csv")
@@ -1109,9 +1216,10 @@ sample_reviews = [
     "Definitely worth it if you can sell one of your kidney to afford it."
 ]
 predict_reviews(sample_reviews)
-_____________________________________________________________________________________________________________________________________________________________________
 
-EXP8 DIABETES
+_______________________________________________________________________________________________________________________________________________________________
+
+EXP8  DIABETES
 
 import numpy as np
 import pandas as pd
