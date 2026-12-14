@@ -617,8 +617,8 @@ plt.xlabel("Age")
 sns.countplot(x='age',data=df)
 
 plt.figure(figsize=(20, 10))
-plt.title("*** of Patients,0=Female and 1=Male")
-sns.countplot(x='***',data=df)
+plt.title("sex of Patients,0=Female and 1=Male")
+sns.countplot(x='sex',data=df)
 
 cp_data = df['cp'].value_counts().reset_index()
 
@@ -667,7 +667,7 @@ df.head()
 from sklearn.preprocessing import StandardScaler
 scale=StandardScaler()
 df= scale.fit_transform(df)
-df=pd.DataFrame(df,columns=['age', '***', 'cp', 'trtbps', 'chol', 'fbs', 'restecg', 'thalachh','exng', 'caa', 'output'])
+df=pd.DataFrame(df,columns=['age', 'sex', 'cp', 'trtbps', 'chol', 'fbs', 'restecg', 'thalachh','exng', 'caa', 'output'])
 
 
 X= df.iloc[:,:-1]
@@ -1153,27 +1153,19 @@ X_train, X_test, y_train, y_test = train_test_split(X, y, test_size = 0.20, rand
 def model_Evaluate(model):
     acc_train=model.score(X_train, y_train)
     acc_test=model.score(X_test, y_test)
-
     print('Accuracy of model on training data : {}'.format(acc_train*100))
     print('Accuracy of model on testing data : {} \n'.format(acc_test*100))
-
     y_pred = model.predict(X_test)
-
     print(classification_report(y_test, y_pred))
-
     cf_matrix = confusion_matrix(y_test, y_pred)
-
     print(cf_matrix)
     categories  = ['Negative','Positive']
     group_names = ['True Neg','False Pos', 'False Neg','True Pos']
     group_percentages = ['{0:.2%}'.format(value) for value in cf_matrix.flatten() / np.sum(cf_matrix)]
-
     labels = [f'{v1}\n{v2}' for v1, v2 in zip(group_names,group_percentages)]
     labels = np.asarray(labels).reshape(2,2)
-
     sns.heatmap(cf_matrix, annot = labels, cmap = 'YlGn',fmt = '',
                 xticklabels = categories, yticklabels = categories)
-
     plt.xlabel("Predicted values", fontdict = {'size':14}, labelpad = 10)
     plt.ylabel("Actual values"   , fontdict = {'size':14}, labelpad = 10)
     plt.title ("Confusion Matrix", fontdict = {'size':18}, pad = 20)
@@ -1217,9 +1209,9 @@ sample_reviews = [
 ]
 predict_reviews(sample_reviews)
 
-_______________________________________________________________________________________________________________________________________________________________
+_________________________________________________________________________________________________________________________________________________________________
 
-EXP8  DIABETES
+EXP8 DIABETES
 
 import numpy as np
 import pandas as pd
